@@ -121,3 +121,50 @@ def test_maxncoll_warn():
     assert record[0].message.args[0] == "Maximum number of collisions per time step exceeded"
     return None
 
+def test_triple_crossing():
+    # Regression test for reversed sheet ordering and wrong root branch
+    # in _solve_coll_harm during simultaneous / near-simultaneous crossings
+    x= numpy.array([-1., 0., 1.])
+    v= numpy.array([1., 0., -1.])
+    m= numpy.array([1., 1., 1.])
+    omega= 1.1
+    E0= wendy.energy(x,v,m,omega=omega)
+    g= wendy.nbody(x,v,m,0.5,omega=omega,full_output=True)
+    for step in range(20):
+        tx,tv,ncoll, _= next(g)
+        if step == 1:
+            assert ncoll == 3, "Triple crossing should process 3 swaps"
+        assert numpy.fabs(wendy.energy(tx,tv,m,omega=omega)-E0) < 10.**-10., "Energy not conserved during triple crossing with external harmonic potential"
+        assert numpy.fabs(tx[0]+tx[2]) < 10.**-10., "Antisymmetry broken during triple crossing"
+        assert numpy.fabs(tx[1]) < 10.**-10., "Central sheet drifted during symmetric triple crossing"
+    return None
+
+def test_omega_positive():
+    # Test that wendy.nbody raises a ValueError when omega <= 0
+    x= numpy.array([-1., 1.])
+    v= numpy.array([0., 0.])
+    m= numpy.array([1., 1.])
+    for omega in [0., -1.]:
+        with pytest.raises(ValueError) as excinfo:
+            g= wendy.nbody(x,v,m,0.5,omega=omega)
+            next(g)
+        assert str(excinfo.value) == 'When omega is set, omega needs to be strictly positive'
+    return None
+
+def test_solve_coll_harm_roundoff():
+    # Test _solve_coll_harm under tiny positive c0 roundoff (no NaN, no skipped collision)
+    from wendy.wendy import _wendy_solve_coll_harm_func
+    omega= 1.1
+    c2= 2.0/omega**2.
+    # Approaching with tiny positive roundoff in c0 -> immediate collision (0.0)
+    t= _wendy_solve_coll_harm_func(1e-15, 1.0, c2, omega)
+    assert t == 0.0
+    # Zero relative velocity with tiny positive roundoff in c0 -> no NaN, immediate collision
+    t= _wendy_solve_coll_harm_func(1e-15, 0.0, c2, omega)
+    assert not numpy.isnan(t) and t == 0.0
+    # Moving apart with tiny positive roundoff in c0 -> positive future return time
+    t= _wendy_solve_coll_harm_func(1e-15, -1.0, c2, omega)
+    assert not numpy.isnan(t) and t > 0.0 and t < numpy.pi/omega
+    return None
+
+
