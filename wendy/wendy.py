@@ -153,9 +153,12 @@ def nbody(x,v,m,dt,t0=0.,twopiG=1.,omega=None,ext_force=None,
             yield item
     # Check that no external force is set
     if not ext_force is None: raise ValueError('External forces (ext_force=) are not supported for the exact nbody calculation')
-    # Check omega inpput
-    if not omega is None and omega*dt > numpy.pi/2.:
-        raise ValueError('When omega is set, omega*dt needs to be less than pi/2; please adjust dt')
+    # Check omega input
+    if not omega is None:
+        if omega <= 0.:
+            raise ValueError('When omega is set, omega needs to be strictly positive')
+        if omega*dt > numpy.pi/2.:
+            raise ValueError('When omega is set, omega*dt needs to be less than pi/2; please adjust dt')
     # Check that no masses are tiny, because these cause issues
     if numpy.any(m < numpy.median(m)*10.**-8.):
         raise ValueError('Tiny masses m much smaller than the median mass are not supported, please remove these from the inputs')

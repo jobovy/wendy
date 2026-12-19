@@ -37,17 +37,15 @@ double _solve_coll_quad(double c0, double c1, double c2){
   return 0.5 * ( mba + sqrt ( mba * mba - 4. * c0/c2) );
 }
 double _solve_coll_harm(double c0, double c1, double c2, double omega){
-  // Solves for collisions under harmonic motion: A cos(omegaxt+phi)+a/omega^2
-  double A, B, out;
+  // Solves for collisions under harmonic motion: A cos(omega*t)+B sin(omega*t)+c2 = 0
+  // Assumes left - right ordering (c0 <= 0, c2 > 0, omega > 0)
+  double A, B, ratio, out;
   A= c0-c2;
   B= c1/omega;
-  out= -asin(c2/sqrt(B*B+A*A))-atan2(A,B);
-  if ( out < 0 ) {
-    out= M_PI+asin(c2/sqrt(B*B+A*A))-atan2(A,B);
-  }
-  //printf("Solves equation22? %g,%g,%g,%g\n",A*cos(out),B*sin(out),C,
-  // A * cos(out) + B * sin(out) - C);
-  //fflush(stdout);
+  ratio= c2/hypot(A,B);
+  if ( ratio > 1. ) ratio= 1.;
+  out= -asin(ratio)-atan2(A,B);
+  if ( out < 0. ) out= 0.;
   return out/omega;
 }
 void _wendy_nbody_onestep(int N, double * x, double * v, double * a,
@@ -123,15 +121,16 @@ void _wendy_nbody_onestep(int N, double * x, double * v, double * a,
       bst_tcoll= bst_forceInsert(bst_tcoll,*cindx-1,tcoll+*cindx-1);
     }
     if ( *cindx < N-2 ){
-      c_in_x_indx= *(sindx+ *cindx+2);
-      c_in_x_next_indx= *(sindx+ *cindx+1);
-      tdt= *(t + c_in_x_indx) - *next_tcoll;
+      c_in_x_indx= *(sindx+ *cindx+1);
+      c_in_x_next_indx= *(sindx+ *cindx+2);
+      tdt= *(t + c_in_x_next_indx) - *next_tcoll;
       bst_tcoll= bst_deleteNode(bst_tcoll,tcoll+*cindx+1);
       *(tcoll + *cindx+1)= *next_tcoll +
-	_solve_coll_quad(*(x + c_in_x_indx) + *(a+c_in_x_indx) * tdt*tdt / 2. 
-			 - *(v+c_in_x_indx) * tdt - *(x + c_in_x_next_indx),
-			 *(v + c_in_x_indx) - *(a + c_in_x_indx) * tdt
-			 - *(v + c_in_x_next_indx),
+	_solve_coll_quad(*(x + c_in_x_indx) - *(x + c_in_x_next_indx)
+			 - *(a+c_in_x_next_indx) * tdt*tdt / 2.
+			 + *(v+c_in_x_next_indx) * tdt,
+			 *(v + c_in_x_indx) - *(v + c_in_x_next_indx)
+			 + *(a + c_in_x_next_indx) * tdt,
 			 0.5*(*(a + c_in_x_indx) - *(a + c_in_x_next_indx)));
       bst_tcoll= bst_forceInsert(bst_tcoll,*cindx+1,tcoll+*cindx+1);
     }
@@ -262,19 +261,19 @@ void _wendy_nbody_harm_onestep(int N, double * x, double * v, double * a,
       bst_tcoll= bst_forceInsert(bst_tcoll,*cindx-1,tcoll+*cindx-1);
     }
     if ( *cindx < N-2 ){
-      c_in_x_indx= *(sindx+ *cindx+2);
-      c_in_x_next_indx= *(sindx+ *cindx+1);
+      c_in_x_indx= *(sindx+ *cindx+1);
+      c_in_x_next_indx= *(sindx+ *cindx+2);
       // Also forward the next sheet to the collision time for convenience
-      tdt= *next_tcoll - *(t + c_in_x_indx);
+      tdt= *next_tcoll - *(t + c_in_x_next_indx);
       sinot = sin( omega * tdt );
       cosot= sqrt(1.-sinot*sinot);
-      tmpd= *(x + c_in_x_indx) - *(a + c_in_x_indx);
-      *(x + c_in_x_indx)= tmpd * cosot	   \
-	+ *(v + c_in_x_indx) / omega * sinot	\
-	+ *(a + c_in_x_indx);
-      *(v + c_in_x_indx)= -tmpd * omega * sinot	\
-	+ *(v + c_in_x_indx) * cosot;
-      *(t + c_in_x_indx)= *next_tcoll;
+      tmpd= *(x + c_in_x_next_indx) - *(a + c_in_x_next_indx);
+      *(x + c_in_x_next_indx)= tmpd * cosot	   \
+	+ *(v + c_in_x_next_indx) / omega * sinot	\
+	+ *(a + c_in_x_next_indx);
+      *(v + c_in_x_next_indx)= -tmpd * omega * sinot	\
+	+ *(v + c_in_x_next_indx) * cosot;
+      *(t + c_in_x_next_indx)= *next_tcoll;
       bst_tcoll= bst_deleteNode(bst_tcoll,tcoll+*cindx+1);
       *(tcoll + *cindx+1)= *next_tcoll +
 	_solve_coll_harm(*(x + c_in_x_indx) - *(x + c_in_x_next_indx),
