@@ -12,14 +12,14 @@ struct node * bst_newNode(int idx, double * val){
   temp->left = temp->right = NULL;
   return temp;
 }
-// Inserting a new value, always inserts, duplicates to the right
+// Inserting a new value, always inserts, breaking ties by pointer address
 struct node * bst_forceInsert(struct node * node, int idx, double * val){
   // Empty tree: return single new node
   if (node == NULL) return bst_newNode(idx,val);
   // Build tree using recurrence
-  if (*val < *(node->val))
+  if (*val < *(node->val) || (*val == *(node->val) && val < node->val))
     node->left= bst_forceInsert(node->left,idx,val);
-  else if (*val >= *(node->val))
+  else
     node->right= bst_forceInsert(node->right,idx,val);
   return node;
 }
@@ -45,9 +45,9 @@ struct node * bst_deleteNode(struct node * root,double * val){
   // default case
   if (root == NULL) return root;
   // Find the node to delete using recursion
-  if (*val < *(root->val))
+  if (*val < *(root->val) || (*val == *(root->val) && val < root->val))
     root->left= bst_deleteNode(root->left,val);
-  else if (*val > *(root->val))
+  else if (*val > *(root->val) || (*val == *(root->val) && val > root->val))
     root->right= bst_deleteNode(root->right,val);
   // Found the node, now delete
   else {
