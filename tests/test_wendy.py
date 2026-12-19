@@ -166,3 +166,34 @@ def test_notracermasses_error():
     assert str(excinfo.value) == 'Tiny masses m much smaller than the median mass are not supported, please remove these from the inputs'   
     return None
 
+def test_equal_collision_times():
+    # Test configurations where multiple adjacent pairs have identical
+    # collision times (regression test for BST deletion tie-breaking)
+    x= numpy.array([-2.5, -1.5, 0.4, 0.5, 1.5, 2.5])
+    v= numpy.zeros(6)
+    m= numpy.ones(6)
+    E0= wendy.energy(x,v,m)
+    g= wendy.nbody(x,v,m,dt=2.0)
+    gp= wendy.nbody_python(x.copy(),v.copy(),m.copy(),dt=2.0)
+    for _ in range(10):
+        tx,tv= next(g)
+        px,pv= next(gp)
+        assert numpy.fabs(wendy.energy(tx,tv,m)-E0) < 10.**-10., "Energy not conserved with equal collision times"
+        assert numpy.allclose(tx,px,atol=10.**-10.), "Positions disagree with nbody_python for equal collision times"
+        assert numpy.allclose(tv,pv,atol=10.**-10.), "Velocities disagree with nbody_python for equal collision times"
+    # Also test uniformly spaced symmetric sheets
+    x= numpy.linspace(-3., 3., 8)
+    v= numpy.zeros(8)
+    m= numpy.ones(8)
+    E0= wendy.energy(x,v,m)
+    g= wendy.nbody(x,v,m,dt=0.5)
+    gp= wendy.nbody_python(x.copy(),v.copy(),m.copy(),dt=0.5)
+    for _ in range(20):
+        tx,tv= next(g)
+        px,pv= next(gp)
+        assert numpy.fabs(wendy.energy(tx,tv,m)-E0) < 10.**-10., "Energy not conserved for uniformly spaced sheets"
+        assert numpy.allclose(tx,px,atol=10.**-10.), "Positions disagree with nbody_python for uniformly spaced sheets"
+        assert numpy.allclose(tv,pv,atol=10.**-10.), "Velocities disagree with nbody_python for uniformly spaced sheets"
+    return None
+
+
